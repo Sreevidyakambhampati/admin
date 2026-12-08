@@ -1,0 +1,8 @@
+export const EVENT_CATEGORIES = ['Community', 'Public Meetings', 'Public Service', 'Women & Youth', 'Social Initiatives', 'Media']
+export const UPDATE_CATEGORIES = ['Announcement', 'Event Announcement', 'Important Update', 'Public Statement', 'Press Release', 'Media Coverage']
+export const GALLERY_CATEGORIES = ['Public Meetings', 'Events', 'Public Service', 'Videos', 'Personal', 'Media Coverage']
+export const SERVICE_CATEGORIES = ['Community Interactions', 'Women & Youth', 'Public Meetings', 'Community Development', 'Public Grievances', 'Social Initiatives']
+export const JOURNEY_CATEGORIES = ['Early Life', 'Family Legacy', 'Public Life', 'Recent']
+export const ENQUIRY_PURPOSES = ['Public Grievance', 'Event Invitation', 'Social Service Request', 'Media Enquiry', 'Suggestion', 'General Enquiry']
+export const ENQUIRY_STATUSES = ['new', 'pending', 'in_progress', 'resolved', 'archived']
+export const DISTRICTS = ['NTR', 'Krishna', 'Guntur', 'Eluru', 'West Godavari', 'East Godavari', 'Bapatla', 'Palnadu', 'Other']
