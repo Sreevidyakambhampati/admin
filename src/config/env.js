@@ -6,6 +6,8 @@ export const env = {
   apiBaseUrl: clean(raw.VITE_API_BASE_URL).replace(/\/+$/, ''),
   withCredentials: clean(raw.VITE_API_WITH_CREDENTIALS) === 'true',
   enableDemoLogin: clean(raw.VITE_ENABLE_DEMO_LOGIN) !== 'false',
+  // Demo mode only: show the 6-digit code step. In api mode the server decides (ADMIN_MFA_ENABLED).
+  adminMfa: clean(raw.VITE_ADMIN_MFA) === 'true',
   publicSiteUrl: clean(raw.VITE_PUBLIC_SITE_URL).replace(/\/+$/, ''),
   isProd: raw.PROD,
 }

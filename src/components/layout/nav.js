@@ -1,5 +1,5 @@
 import {
-  CalendarDays, FileText, History, Image, Inbox, LayoutDashboard, Link2, Megaphone, Settings, Sparkles, User, Users, Route as RouteIcon,
+  CalendarClock, CalendarDays, FileText, History, Image, Inbox, LayoutDashboard, Link2, Megaphone, Settings, Sparkles, User, Users, Route as RouteIcon,
 } from 'lucide-react'
 
 export const NAV = [
@@ -19,6 +19,7 @@ export const NAV = [
     group: 'Engagement',
     items: [
       { to: '/enquiries', label: 'Enquiries', icon: Inbox, badge: 'enquiriesNew' },
+      { to: '/appointments', label: 'Appointments', icon: CalendarClock, badge: 'appointmentsRequested', perm: 'manageAppointments' },
       { to: '/social/publish', label: 'Publish', icon: Megaphone, badge: 'approvals', badgeTone: 'gold' },
       { to: '/social/history', label: 'Publishing History', icon: History, badge: 'failed', badgeTone: 'err' },
       { to: '/social/accounts', label: 'Social Accounts', icon: Link2 },

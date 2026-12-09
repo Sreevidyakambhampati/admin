@@ -28,7 +28,7 @@ export default function SocialAccounts() {
   const toast = useToast()
   const confirm = useConfirm()
   const { can } = useAuth()
-  const { status, data, error, reload, setData } = useAsync(() => Promise.all([socialAccountsRepo.list(), profileRepo.get()]).then(([accounts, profile]) => ({ accounts, profile })))
+  const { status, data, error, reload, setData } = useAsync(() => Promise.all([socialAccountsRepo.list(), profileRepo.get(), socialAccountsRepo.mode().catch(() => null)]).then(([accounts, profile, mode]) => ({ accounts, profile, mode })))
   const [links, setLinks] = useState({ social: {}, socialHandles: {} })
   const [saving, setSaving] = useState(false)
   const [busy, setBusy] = useState('')
@@ -57,17 +57,21 @@ export default function SocialAccounts() {
   }
 
   const setStatus = async (acc, next) => {
-    if (!isLocalMode()) {
-      // Production: the backend runs the OAuth flow and stores tokens server-side.
-      window.location.href = `${env.apiBaseUrl}/admin/social/oauth/${acc.platform}/start`
-      return
-    }
     if (next === 'not_connected' && !(await confirm({ title: `Disconnect ${PLATFORMS[acc.platform].label}?`, message: 'Scheduled posts for this platform will fail until it is connected again.', confirmLabel: 'Disconnect', danger: true }))) return
     setBusy(acc.id)
     try {
-      const saved = await socialAccountsRepo.update(acc.id, { status: next, connectedAt: next === 'connected' ? new Date().toISOString() : null })
+      let saved
+      if (next === 'connected') {
+        const res = await socialAccountsRepo.connect(acc.id)
+        // A real platform connection would answer with an OAuth URL to open; the server says 501 until that is configured.
+        if (res.authorizeUrl) { window.location.href = res.authorizeUrl; return }
+        saved = res.account
+        toast.success('Connected (simulated)', 'Test connection only — nothing will be posted to the real account.')
+      } else {
+        saved = await socialAccountsRepo.disconnect(acc.id)
+        toast.success('Disconnected')
+      }
       setData((d) => ({ ...d, accounts: d.accounts.map((a) => (a.id === saved.id ? saved : a)) }))
-      toast.success(next === 'connected' ? 'Marked as connected (demo)' : 'Disconnected')
     } catch (e) {
       toast.error('Could not update account', e.message)
     } finally {
@@ -83,8 +87,10 @@ export default function SocialAccounts() {
         actions={manage && <Button variant="primary" icon={Save} loading={saving} disabled={!dirty} onClick={saveLinks}>Save links</Button>} />
       {isLocalMode() ? (
         <Callout tone="warn" className="mb-5"><b>Demo mode:</b> “Connect” only changes a status flag so you can explore the workflow. No account is linked and nothing is posted. Real connections use OAuth on the backend, which keeps access tokens server-side.</Callout>
+      ) : data.mode?.publishMode === 'simulate' ? (
+        <Callout tone="warn" className="mb-5"><b>Simulation mode (server):</b> “Connect” creates a test connection and posts are only simulated — nothing reaches Instagram, Facebook, X or LinkedIn. Website Updates are real. Real publishing needs each platform’s approved developer app configured on the server.</Callout>
       ) : (
-        <Callout tone="info" className="mb-5">Connecting opens the platform’s sign-in page through the backend. Access tokens never reach this browser.</Callout>
+        <Callout tone="info" className="mb-5">Connecting goes through the platform’s own sign-in via the server. Access tokens never reach this browser.</Callout>
       )}
       <div className="grid gap-4 md:grid-cols-2">
         {accounts.map((acc) => {

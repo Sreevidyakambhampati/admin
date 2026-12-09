@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
-  AlertTriangle, Archive, ArrowLeft, CheckCircle2, Clock, Copy, Flag, Inbox, Mail, MessageCircle, Paperclip, Phone, Plus, Send, UserRound,
+  AlertTriangle, Archive, ArrowLeft, CheckCircle2, Clock, Copy, Flag, Inbox, Mail, MessageCircle, Download, Paperclip, Phone, Plus, Send, UserRound,
 } from 'lucide-react'
 import { Page } from '../../components/layout/AppLayout'
 import { Avatar, PageHeader } from '../../components/ui/Card'
@@ -19,6 +19,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { useBadges } from '../../context/BadgeContext'
 import { adminsRepo, enquiriesRepo } from '../../services/repositories'
 import { DISTRICTS, ENQUIRY_PURPOSES, ENQUIRY_STATUSES } from '../../config/constants'
+import { isLocalMode } from '../../config/env'
 import { cx, digitsOnly, fmtDateTime, isOverdue, relTime } from '../../utils/format'
 
 const FOLDERS = [
@@ -188,7 +189,9 @@ function Detail({ id, admins, onChanged, onBack }) {
           {q.attachmentName && (
             <div className="mt-3 flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-[12px]">
               <Paperclip size={14} className="text-mute" /><span className="flex-1 truncate">{q.attachmentName}</span>
-              <span className="text-[11px] text-mute">File storage needs the backend</span>
+              {isLocalMode()
+                ? <span className="text-[11px] text-mute">Demo mode keeps only the file name</span>
+                : <Button size="sm" icon={Download} onClick={() => enquiriesRepo.downloadAttachment(q).catch((e) => toast.error('Download failed', e.message))}>Download</Button>}
             </div>
           )}
         </div>

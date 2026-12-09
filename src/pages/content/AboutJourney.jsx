@@ -22,6 +22,9 @@ const aboutSchema = z.object({
   legacy: z.string().trim().max(3000),
   journey: z.string().trim().max(3000),
   commitment: z.string().trim().max(1500),
+  backgroundImage: z.string(),
+  legacyImage: z.string(),
+  journeyImage: z.string(),
   values: z.array(z.object({ title: z.string().trim().min(1, { error: 'Title is required.' }).max(40), text: z.string().trim().max(240) })).max(6),
 })
 
@@ -31,11 +34,11 @@ function AboutForm() {
   const { status, data, error, reload, setData } = useAsync(() => profileRepo.get())
   const { register, control, handleSubmit, reset, formState: { errors, isDirty, isSubmitting } } = useForm({
     resolver: zodResolver(aboutSchema),
-    defaultValues: { background: '', legacy: '', journey: '', commitment: '', values: [] },
+    defaultValues: { background: '', legacy: '', journey: '', commitment: '', backgroundImage: '', legacyImage: '', journeyImage: '', values: [] },
   })
   const values = useFieldArray({ control, name: 'values' })
   useUnsavedWarning(isDirty)
-  useEffect(() => { if (data) reset({ ...{ background: '', legacy: '', journey: '', commitment: '', values: [] }, ...data.about }) }, [data, reset])
+  useEffect(() => { if (data) reset({ ...{ background: '', legacy: '', journey: '', commitment: '', backgroundImage: '', legacyImage: '', journeyImage: '', values: [] }, ...data.about }) }, [data, reset])
 
   if (status === 'loading') return <LoadingRows />
   if (!data) return <ErrorState message={error?.message} onRetry={reload} />
@@ -50,9 +53,9 @@ function AboutForm() {
   }
 
   const sections = [
-    ['background', 'Personal background'],
-    ['legacy', 'Family legacy'],
-    ['journey', 'Journey into public life'],
+    ['background', 'Personal background', 'warm person'],
+    ['legacy', 'Family legacy', 'dark person'],
+    ['journey', 'Journey into public life', 'scene'],
     ['commitment', 'Commitment statement'],
   ]
 
@@ -61,8 +64,11 @@ function AboutForm() {
       <fieldset disabled={!can('editContent')} className="flex flex-col gap-5">
         <FormSection title="About page sections" description="Write only verified facts. Leave a section empty to hide it. Blank lines start new paragraphs.">
           <div className="flex flex-col gap-4">
-            {sections.map(([k, label]) => (
-              <Field key={k} label={label} htmlFor={k} error={errors[k]?.message}><Textarea id={k} rows={4} {...register(k)} /></Field>
+            {sections.map(([k, label, tone]) => (
+              <div key={k} className={tone ? 'grid gap-3 sm:grid-cols-[1fr_200px]' : ''}>
+                <Field label={label} htmlFor={k} error={errors[k]?.message}><Textarea id={k} rows={4} {...register(k)} /></Field>
+                {tone && <Field label="Section image"><Controller control={control} name={`${k}Image`} render={({ field }) => <ImageInput value={field.value} onChange={field.onChange} tone={tone} previewClass="h-24" />} /></Field>}
+              </div>
             ))}
           </div>
         </FormSection>

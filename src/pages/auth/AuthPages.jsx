@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Copy, Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck, Smartphone } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Field, Input } from '../../components/ui/Form'
 import { Callout } from '../../components/ui/Feedback'
@@ -43,6 +43,8 @@ const loginSchema = z.object({
 })
 
 export function Login() {
+  const [mfa, setMfa] = useState(false)
+  useEffect(() => { auth.mfaEnabled().then(setMfa) }, [])
   const { session } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -60,7 +62,7 @@ export function Login() {
     setError('')
     try {
       const res = await auth.login(values)
-      if (res.mfaRequired) navigate('/login/verify', { state: { mfaToken: res.mfaToken, remember: values.remember, email: values.email, from: location.state?.from } })
+      if (res.mfaRequired) navigate('/login/verify', { state: { mfaToken: res.mfaToken, mfaSetup: res.mfaSetup, remember: values.remember, email: values.email, from: location.state?.from } })
     } catch (e) {
       setError(e.message)
     }
@@ -74,11 +76,11 @@ export function Login() {
   return (
     <AuthShell>
       <h2 className="text-[24px] font-semibold tracking-[-0.01em]">Sign in</h2>
-      <p className="mt-1 mb-6 text-[13px] text-mute">Use your team account. You’ll confirm with a one-time code next.</p>
+      <p className="mt-1 mb-6 text-[13px] text-mute">Use your team account.{mfa ? ' You’ll confirm with a one-time code next.' : ''}</p>
 
       {demo && (
         <Callout tone="warn" className="mb-5">
-          <b>Demo mode — not real security.</b> Data is stored only in this browser. Demo account: <code>{auth.DEMO_ACCOUNT.email}</code> / <code>{auth.DEMO_ACCOUNT.password}</code>, code <code>{auth.DEMO_ACCOUNT.otp}</code>.
+          <b>Demo mode — not real security.</b> Data is stored only in this browser. Demo account: <code>{auth.DEMO_ACCOUNT.email}</code> / <code>{auth.DEMO_ACCOUNT.password}</code>{mfa && <>, code <code>{auth.DEMO_ACCOUNT.otp}</code></>}.
           <button type="button" onClick={fillDemo} className="mt-1.5 block font-semibold underline">Fill demo credentials</button>
         </Callout>
       )}
@@ -157,7 +159,11 @@ export function Verify() {
     <AuthShell>
       <span className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-soft text-maroon"><ShieldCheck size={24} /></span>
       <h2 className="text-[24px] font-semibold tracking-[-0.01em]">Two-step verification</h2>
-      <p className="mt-1 mb-6 text-[13px] text-mute">Enter the 6-digit code from your authenticator app for <b className="text-ink">{st.email}</b>.</p>
+      {st.mfaSetup ? (
+        <MfaSetup setup={st.mfaSetup} email={st.email} />
+      ) : (
+        <p className="mt-1 mb-6 text-[13px] text-mute">Enter the 6-digit code from your authenticator app for <b className="text-ink">{st.email}</b>.</p>
+      )}
       {auth.demoLoginAvailable() && <Callout tone="warn" className="mb-5">Demo code: <code>{auth.DEMO_ACCOUNT.otp}</code></Callout>}
       {error && <Callout tone="err" className="mb-4">{error}</Callout>}
       <form onSubmit={(e) => { e.preventDefault(); if (digits.every(Boolean)) submit(digits.join('')) }}>
@@ -181,6 +187,84 @@ export function Verify() {
         <Button type="submit" variant="primary" size="lg" loading={busy} icon={KeyRound} disabled={!digits.every(Boolean)} className="w-full">Verify and sign in</Button>
       </form>
       <Link to="/login" className="mt-5 flex items-center justify-center gap-1.5 text-[12.5px] font-semibold text-mute hover:text-maroon"><ArrowLeft size={14} />Back to sign in</Link>
+    </AuthShell>
+  )
+}
+
+/** First sign-in: the server generated a TOTP secret; the user adds it to an authenticator app. */
+function MfaSetup({ setup, email }) {
+  const [copied, setCopied] = useState(false)
+  const grouped = setup.secret.match(/.{1,4}/g).join(' ')
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(setup.secret); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* clipboard blocked */ }
+  }
+  return (
+    <div className="mt-1 mb-6">
+      <p className="text-[13px] text-mute">Set up two-step verification for <b className="text-ink">{email}</b>. You only do this once.</p>
+      <ol className="mt-4 flex list-decimal flex-col gap-3 pl-5 text-[13px] text-[#4A454B]">
+        <li>Open an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…).</li>
+        <li>
+          Add an account with this setup key (time-based):
+          <span className="mt-2 flex items-center gap-2 rounded-xl border border-line-2 bg-white px-3 py-2">
+            <code className="flex-1 font-mono text-[13px] tracking-wider break-all text-ink">{grouped}</code>
+            <button type="button" onClick={copy} className="rounded p-1 text-mute hover:text-maroon" aria-label="Copy setup key"><Copy size={15} /></button>
+          </span>
+          {copied && <span className="mt-1 block text-[11.5px] text-ok">Copied</span>}
+          <a href={setup.otpauthUri} className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-maroon hover:underline"><Smartphone size={14} />On this phone? Open in authenticator app</a>
+        </li>
+        <li>Enter the 6-digit code the app shows.</li>
+      </ol>
+      <p className="mt-3 text-[11.5px] text-faint">Keep the key private. If you lose your phone, a Super Admin can reset two-step verification for you.</p>
+    </div>
+  )
+}
+
+export function ResetPassword() {
+  const [params] = useSearchParams()
+  const token = params.get('token') || ''
+  const invite = params.get('invite') === '1'
+  const [done, setDone] = useState(false)
+  const [error, setError] = useState('')
+  const schema = z.object({
+    password: z.string().min(10, { error: 'Use at least 10 characters.' }).regex(/[A-Za-z]/, { error: 'Include at least one letter.' }).regex(/\d/, { error: 'Include at least one number.' }),
+    confirm: z.string(),
+  }).refine((v) => v.password === v.confirm, { path: ['confirm'], error: 'The passwords don’t match.' })
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(schema), defaultValues: { password: '', confirm: '' } })
+  const onSubmit = async ({ password }) => {
+    setError('')
+    try {
+      await auth.resetPassword(token, password)
+      setDone(true)
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+  return (
+    <AuthShell>
+      <span className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-soft text-maroon"><KeyRound size={22} /></span>
+      <h2 className="text-[24px] font-semibold tracking-[-0.01em]">{invite ? 'Set up your account' : 'Choose a new password'}</h2>
+      {!token ? (
+        <Callout tone="err" className="mt-5">This link is incomplete. Open the link from your email again, or ask for a new one.</Callout>
+      ) : done ? (
+        <>
+          <Callout tone="ok" className="mt-5">Password saved. Sign in with your new password.</Callout>
+          <Button to="/login" variant="primary" size="lg" className="mt-5 w-full">Go to sign in</Button>
+        </>
+      ) : (
+        <>
+          <p className="mt-1 mb-6 text-[13px] text-mute">At least 10 characters, with letters and numbers.</p>
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+            {error && <Callout tone="err">{error}</Callout>}
+            <Field label="New password" htmlFor="np" error={errors.password?.message}>
+              <Input id="np" type="password" autoComplete="new-password" error={errors.password} {...register('password')} />
+            </Field>
+            <Field label="Confirm password" htmlFor="np2" error={errors.confirm?.message}>
+              <Input id="np2" type="password" autoComplete="new-password" error={errors.confirm} {...register('confirm')} />
+            </Field>
+            <Button type="submit" variant="primary" size="lg" loading={isSubmitting} className="w-full">Save password</Button>
+          </form>
+        </>
+      )}
     </AuthShell>
   )
 }

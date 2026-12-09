@@ -9,6 +9,7 @@ import { tokenStore } from './tokenStore'
     POST /auth/login        { email, password }        -> { mfaRequired: true, mfaToken } | { accessToken, expiresIn, user }
     POST /auth/mfa/verify   { mfaToken, code }         -> { accessToken, expiresIn, user }
     POST /auth/forgot-password { email }               -> 204
+    POST /auth/reset-password { token, password }      -> 204
     POST /auth/logout                                  -> 204
   The backend must hash passwords, rate-limit attempts and enforce roles on every endpoint.
 
@@ -23,6 +24,17 @@ const EIGHT_HOURS = 8 * 3600 * 1000
 
 export const demoLoginAvailable = () => isLocalMode() && env.enableDemoLogin
 
+/*
+  Admin two-step verification is switched on the SERVER (ADMIN_MFA_ENABLED). The app asks GET /auth/config
+  so it can hide the 6-digit-code screens while it is off. Demo mode follows VITE_ADMIN_MFA (default off).
+*/
+let mfaPromise = null
+export function mfaEnabled() {
+  if (isLocalMode()) return Promise.resolve(env.adminMfa)
+  mfaPromise ||= http.get('/auth/config').then((r) => !!r.data?.mfaEnabled).catch(() => { mfaPromise = null; return false })
+  return mfaPromise
+}
+
 export async function login({ email, password, remember }) {
   try {
     if (isLocalMode()) {
@@ -31,10 +43,11 @@ export async function login({ email, password, remember }) {
       if (email.trim().toLowerCase() !== DEMO_ACCOUNT.email || password !== DEMO_ACCOUNT.password) {
         throw new ApiError('Email or password is incorrect.', { status: 401 })
       }
+      if (!env.adminMfa) return { session: saveSession({ accessToken: 'demo', expiresIn: EIGHT_HOURS / 1000, user: DEMO_USER }, remember, 'demo') }
       return { mfaRequired: true, mfaToken: 'demo-mfa', remember }
     }
     const { data } = await http.post('/auth/login', { email, password })
-    if (data.mfaRequired) return { mfaRequired: true, mfaToken: data.mfaToken, remember }
+    if (data.mfaRequired) return { mfaRequired: true, mfaToken: data.mfaToken, mfaSetup: data.mfaSetup || null, remember }
     return { session: saveSession(data, remember) }
   } catch (e) {
     throw toApiError(e, 'Sign in failed. Please try again.')
@@ -63,6 +76,16 @@ export async function requestPasswordReset(email) {
     await http.post('/auth/forgot-password', { email })
   } catch (e) {
     throw toApiError(e)
+  }
+}
+
+/** Sets a new password from an emailed reset or invitation link. */
+export async function resetPassword(token, password) {
+  if (isLocalMode()) throw new ApiError('Password links need the backend.')
+  try {
+    await http.post('/auth/reset-password', { token, password })
+  } catch (e) {
+    throw toApiError(e, 'The password could not be saved.')
   }
 }
 
@@ -103,6 +126,8 @@ const PERMS = {
   manageSettings: ['super_admin'],
   editContent: ['super_admin', 'publisher', 'editor'],
   deleteContent: ['super_admin', 'publisher'],
+  handleEnquiries: ['super_admin', 'publisher', 'editor', 'agent'],
+  manageAppointments: ['super_admin', 'publisher', 'agent'],
 }
 
 export const can = (user, perm) => !!user && (PERMS[perm] || []).includes(user.role)

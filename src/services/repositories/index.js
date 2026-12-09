@@ -84,8 +84,35 @@ export const eventsRepo = collection('events', '/admin/events', { onCreate: (b) 
 export const updatesRepo = collection('updates', '/admin/updates', { onCreate: (b) => ({ ...b, slug: b.slug || slugify(b.title) }) })
 export const galleryRepo = collection('gallery', '/admin/gallery')
 export const albumsRepo = collection('albums', '/admin/albums')
-export const adminsRepo = collection('admins', '/admin/users', { prefix: 'adm' })
-export const socialAccountsRepo = collection('socialAccounts', '/admin/social/accounts')
+const adminsBase = collection('admins', '/admin/users', { prefix: 'adm' })
+export const adminsRepo = {
+  ...adminsBase,
+  /** api: returns the user plus a one-time set-password link (also emailed when SMTP is configured). */
+  newLink: wrap(async (id) => {
+    if (isLocalMode()) throw new ApiError('Sign-in links need the backend.')
+    return data(http.post(`/admin/users/${id}/invite-link`))
+  }),
+  resetMfa: wrap(async (id) => {
+    if (isLocalMode()) throw new ApiError('Two-step verification is managed by the backend.')
+    return data(http.post(`/admin/users/${id}/reset-mfa`))
+  }),
+}
+
+const socialAccountsBase = collection('socialAccounts', '/admin/social/accounts')
+export const socialAccountsRepo = {
+  ...socialAccountsBase,
+  /** api: { publishMode: 'simulate' | 'live' } */
+  mode: wrap(async () => (isLocalMode() ? { publishMode: 'demo' } : data(http.get('/admin/social/accounts/mode')))),
+  /** api: returns { account, simulated }. Real OAuth needs platform developer apps; the server answers 501 until then. */
+  connect: wrap(async (id) => {
+    if (isLocalMode()) return { account: await socialAccountsBase.update(id, { status: 'connected', connectedAt: now() }), simulated: true }
+    return data(http.post(`/admin/social/accounts/${id}/connect`))
+  }),
+  disconnect: wrap(async (id) => {
+    if (isLocalMode()) return socialAccountsBase.update(id, { status: 'not_connected', connectedAt: null })
+    return data(http.post(`/admin/social/accounts/${id}/disconnect`))
+  }),
+}
 
 /* ---------------- Enquiries ---------------- */
 const enquiriesBase = collection('enquiries', '/admin/enquiries')
@@ -108,6 +135,19 @@ export const enquiriesRepo = {
       return q
     }))
   }),
+  /** api: downloads the visitor's attachment (authenticated), then saves it in the browser. */
+  downloadAttachment: wrap(async (q) => {
+    if (isLocalMode()) throw new ApiError('Attachments are stored by the backend. Demo mode keeps only the file name.')
+    const res = await http.get(`/admin/enquiries/${q.id}/attachment`, { responseType: 'blob' })
+    const url = URL.createObjectURL(res.data)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = q.attachmentName || 'attachment'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  }, 'The attachment could not be downloaded.'),
   addNote: wrap(async (id, text, author) => {
     if (!isLocalMode()) return data(http.post(`/admin/enquiries/${id}/notes`, { text }))
     await delay(150)
@@ -119,6 +159,25 @@ export const enquiriesRepo = {
       return q
     }))
   }),
+}
+
+/* ---------------- Appointments (backend only) ---------------- */
+const needsApi = () => { throw new ApiError('Appointments need the backend. Set VITE_DATA_MODE=api.') }
+const apiOnly = (fn, fallback) => wrap(async (...args) => (isLocalMode() ? needsApi() : fn(...args)), fallback)
+export const appointmentsRepo = {
+  list: apiOnly((params = {}) => data(http.get('/admin/appointments', { params }))),
+  get: apiOnly((id) => data(http.get(`/admin/appointments/${id}`))),
+  /** patch: { status?, date?, slot?, adminNote?, statusMessage? } — the server records activity. */
+  change: apiOnly((id, patch) => data(http.patch(`/admin/appointments/${id}`, patch))),
+  availability: apiOnly((month) => data(http.get('/admin/appointments/availability', { params: { month } }))),
+  slots: apiOnly((date) => data(http.get('/public/appointments/slots', { params: { date } }))),
+  summary: wrap(async () => (isLocalMode() ? { requested: 0, conflicts: 0, upcoming: 0 } : data(http.get('/admin/appointments/summary')))),
+  onDate: wrap(async (date) => (isLocalMode() ? { date, count: 0 } : data(http.get('/admin/appointments/on-date', { params: { date } })))),
+  settings: apiOnly(() => data(http.get('/admin/appointments/settings'))),
+  saveSettings: apiOnly((s) => data(http.put('/admin/appointments/settings', s))),
+  blockedDates: apiOnly(() => data(http.get('/admin/appointments/blocked-dates'))),
+  block: apiOnly((date, reason) => data(http.post('/admin/appointments/blocked-dates', { date, reason }))),
+  unblock: apiOnly((id) => http.delete(`/admin/appointments/blocked-dates/${id}`).then(() => undefined)),
 }
 
 /* ---------------- Uploads ---------------- */

@@ -64,6 +64,7 @@
       { "key": "updates", "label": "Updates", "enabled": true },
       { "key": "gallery", "label": "Gallery", "enabled": true },
       { "key": "social", "label": "Social Media", "enabled": true },
+      { "key": "appointments", "label": "Appointments", "enabled": true },
       { "key": "contact", "label": "Contact", "enabled": true }
     ]
   },

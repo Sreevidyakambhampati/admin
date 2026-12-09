@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Controller, useFieldArray, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -8,14 +8,14 @@ import { Page } from '../../components/layout/AppLayout'
 import { PageHeader } from '../../components/ui/Card'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Field, FormSection, Input, Segmented, Select, Textarea } from '../../components/ui/Form'
-import { ErrorState, PageLoading } from '../../components/ui/Feedback'
+import { Callout, ErrorState, PageLoading } from '../../components/ui/Feedback'
 import { ImageInput, Photo } from '../../components/ui/Media'
 import { useConfirm } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/Toast'
 import { useAsync } from '../../utils/useAsync'
 import { useUnsavedWarning } from '../../utils/useUnsaved'
 import { useAuth } from '../../auth/AuthContext'
-import { eventsRepo } from '../../services/repositories'
+import { appointmentsRepo, eventsRepo } from '../../services/repositories'
 import { EVENT_CATEGORIES } from '../../config/constants'
 import { dayNum, fmtDate, fmtTime, monthShort, slugify, todayIso } from '../../utils/format'
 import { publicUrl } from '../../config/env'
@@ -53,6 +53,17 @@ export default function EventForm() {
   useUnsavedWarning(isDirty && !isSubmitting)
 
   useEffect(() => { if (data) reset({ ...empty, ...data }) }, [data, reset])
+
+  // Publishing an event closes that day for appointments; warn about bookings already on it.
+  const watchedDate = watch('date')
+  const [apptCount, setApptCount] = useState(0)
+  useEffect(() => {
+    setApptCount(0)
+    if (!watchedDate || watchedDate < todayIso() || !can('manageAppointments')) return
+    let live = true
+    appointmentsRepo.onDate(watchedDate).then((r) => { if (live) setApptCount(r.count || 0) }).catch(() => {})
+    return () => { live = false }
+  }, [watchedDate]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async (values, statusOverride) => {
     const body = { ...values, status: statusOverride || values.status, slug: values.slug || slugify(values.title) }
@@ -129,6 +140,11 @@ export default function EventForm() {
               <Field label="City" htmlFor="city" error={errors.city?.message}><Input id="city" error={errors.city} {...register('city')} /></Field>
               <Field label="Map link" hint="optional" htmlFor="map" error={errors.mapUrl?.message}><Input id="map" placeholder="https://maps.google.com/…" error={errors.mapUrl} {...register('mapUrl')} /></Field>
             </div>
+            {apptCount > 0 && (
+              <Callout tone="warn" className="mt-4">
+                {apptCount} appointment{apptCount > 1 ? 's are' : ' is'} booked on {fmtDate(watchedDate)}. Once this event is published, the day closes for new bookings and existing ones are flagged as conflicts in <a href="/appointments" className="font-semibold underline">Appointments</a> so the team can reschedule them.
+              </Callout>
+            )}
           </FormSection>
 
           <FormSection title="Agenda" description="Optional. Shown as a timeline on the event page.">

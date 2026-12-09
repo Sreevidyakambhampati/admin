@@ -5,7 +5,7 @@ import { RequireAuth, useAuth } from './auth/AuthContext'
 import { AppLayout, Page } from './components/layout/AppLayout'
 import { EmptyState, ErrorState, PageLoading } from './components/ui/Feedback'
 import { Button } from './components/ui/Button'
-import { Login, Verify, ForgotPassword } from './pages/auth/AuthPages'
+import { Login, Verify, ForgotPassword, ResetPassword } from './pages/auth/AuthPages'
 
 const Overview = lazy(() => import('./pages/Overview'))
 const Profile = lazy(() => import('./pages/content/Profile'))
@@ -17,6 +17,7 @@ const Updates = lazy(() => import('./pages/content/Updates'))
 const UpdateEditor = lazy(() => import('./pages/content/UpdateEditor'))
 const Gallery = lazy(() => import('./pages/content/Gallery'))
 const Enquiries = lazy(() => import('./pages/engagement/Enquiries'))
+const Appointments = lazy(() => import('./pages/engagement/Appointments'))
 const Publish = lazy(() => import('./pages/engagement/Publish'))
 const History = lazy(() => import('./pages/engagement/History').then((m) => ({ default: m.History })))
 const HistoryDetail = lazy(() => import('./pages/engagement/History').then((m) => ({ default: m.HistoryDetail })))
@@ -53,6 +54,7 @@ const router = createBrowserRouter([
   { path: '/login', element: <Login />, errorElement: <RouteError /> },
   { path: '/login/verify', element: <Verify />, errorElement: <RouteError /> },
   { path: '/forgot-password', element: <ForgotPassword />, errorElement: <RouteError /> },
+  { path: '/reset-password', element: <ResetPassword />, errorElement: <RouteError /> },
   {
     path: '/',
     element: <RequireAuth><AppLayout /></RequireAuth>,
@@ -71,6 +73,7 @@ const router = createBrowserRouter([
       { path: 'gallery', element: s(<Gallery />) },
       { path: 'enquiries', element: s(<Enquiries />) },
       { path: 'enquiries/:id', element: s(<Enquiries />) },
+      { path: 'appointments', element: <RequirePerm perm="manageAppointments">{s(<Appointments />)}</RequirePerm> },
       { path: 'social', element: <Navigate to="/social/publish" replace /> },
       { path: 'social/publish', element: s(<Publish />) },
       { path: 'social/history', element: s(<History />) },

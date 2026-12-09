@@ -27,6 +27,8 @@ const STATUS = {
   // content & publishing
   published: ['ok', 'Published'], draft: ['neutral', 'Draft'], scheduled: ['gold', 'Scheduled'], cancelled: ['err', 'Cancelled'],
   failed: ['err', 'Failed'], partial: ['err', 'Partly failed'], awaiting_approval: ['gold', 'Needs approval'], approved: ['info', 'Approved · post manually'], changes_requested: ['warn', 'Changes requested'],
+  // appointments
+  requested: ['info', 'Requested'], confirmed: ['ok', 'Confirmed'], rejected: ['err', 'Declined'], completed: ['neutral', 'Completed'], no_show: ['warn', 'No-show'],
   // accounts & users
   connected: ['ok', 'Connected'], expired: ['warn', 'Reconnect'], not_connected: ['neutral', 'Not connected'], active: ['ok', 'Active'], invited: ['warn', 'Invited'],
 }

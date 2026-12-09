@@ -22,6 +22,7 @@ export function toApiError(error, fallback = 'Something went wrong. Please try a
     let fieldErrors = {}
     if (data?.errors && typeof data.errors === 'object' && !Array.isArray(data.errors)) fieldErrors = data.errors
     if (Array.isArray(data?.fieldErrors)) data.fieldErrors.forEach((f) => { fieldErrors[f.field] = f.message })
+    else if (data?.fieldErrors && typeof data.fieldErrors === 'object') fieldErrors = { ...fieldErrors, ...data.fieldErrors }
     const byStatus = {
       400: 'Some details are not valid. Check the highlighted fields.',
       401: 'Your session has ended. Please sign in again.',
